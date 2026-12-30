@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Новогодний квест для Саши</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      background: #0d1321;
+      color: #f8fafc;
+      font-family: 'Pixelify Sans', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Верхняя панель */
+    .hud {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(13, 19, 33, 0.85);
+      border-bottom: 3px solid #3e5c76;
+      font-size: 15px;
+    }
+    .hud-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      color: #ffd166;
+      text-shadow: 2px 2px #000;
+    }
+    .hud-progress {
+      background: #1d2d44;
+      border: 2px solid #748cab;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      color: #a8dadc;
+    }
+
+    /* Игровое поле */
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+    }
+
+    /* Тост-уведомление */
+    .toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1d2d44;
+      border: 3px solid #ffd166;
+      color: #fff;
+      padding: 8px 14px;
+      font-size: 15px;
+      z-index: 30;
+      display: none;
+      text-align: center;
+      max-width: 90vw;
+      box-shadow: 0 4px 0 #000;
+    }
+
+    /* Управление для телефона */
+    .controls {
+      position: fixed;
+      bottom: 18px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: 52px 52px 52px;
+      grid-template-rows: 52px 52px 52px;
+      gap: 4px;
+      pointer-events: auto;
+    }
+    .btn-pad {
+      background: rgba(29, 45, 68, 0.85);
+      border: 3px solid #748cab;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      box-shadow: 0 4px 0 #0b101b;
+    }
+    .btn-pad:active { transform: translateY(2px); box-shadow: 0 2px 0 #0b101b; background: #3e5c76; }
+    .btn-empty { background: transparent; border: none; box-shadow: none; pointer-events: none; }
+
+    .btn-action {
+      pointer-events: auto;
+      width: 78px;
+      height: 78px;
+      border-radius: 12px;
+      background: #e63946;
+      border: 4px solid #ffb703;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      box-shadow: 0 5px 0 #6b0f1a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .btn-action:active { transform: translateY(3px); box-shadow: 0 2px 0 #6b0f1a; }
+
+    /* Модальное окно квеста и воспоминания */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 22, 0.88);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      background: #1d2d44;
+      border: 4px solid #ffd166;
+      box-shadow: 0 8px 0 #000;
+      width: 100%;
+      max-width: 420px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 16px;
+      border-radius: 6px;
+    }
+    .modal h2 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      color: #ffd166;
+      margin: 0 0 12px;
+      line-height: 1.5;
+    }
+    .modal p {
+      font-size: 17px;
+      line-height: 1.45;
+      margin: 8px 0 14px;
+    }
+    .quiz-btn, .pixel-btn {
+      width: 100%;
+      background: #3e5c76;
+      border: 3px solid #a8dadc;
+      color: #fff;
+      font-family: 'Pixelify Sans', sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0d1321;
+      text-align: left;
+    }
+    .quiz-btn:hover, .pixel-btn:hover { background: #4a6fa5; }
+    .pixel-btn.primary {
+      background: #2a9d8f;
+      border-color: #a8dadc;
+      text-align: center;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      padding: 12px;
+    }
+    .photo-box {
+      width: 100%;
+      background: #0d1321;
+      border: 3px solid #748cab;
+      margin-bottom: 12px;
+      text-align: center;
+      overflow: hidden;
+      min-height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .photo-box img {
+      width: 100%;
+      max-height: 300px;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-hint {
+      font-size: 13px;
+      color: #94a3b8;
+      padding: 12px;
+    }
+    .click-target {
+      width: 100%;
+      padding: 18px;
+      background: #e63946;
+      border: 4px solid #ffd166;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .final-letter {
+      background: #0d1321;
+      border: 3px solid #ffd166;
+      padding: 14px;
+      font-size: 18px;
+      line-height: 1.5;
+      color: #fff3b0;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="hud-title">КВЕСТ ДЛЯ САШИ</div>
+    <div class="hud-progress" id="progressText">0 / 10</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="controls">
+    <div class="dpad">
+      <div class="btn-empty"></div>
+      <div class="btn-pad" id="btnUp">▲</div>
+      <div class="btn-empty"></div>
+      <div class="btn-pad" id="btnLeft">◄</div>
+      <div class="btn-pad" id="btnDown">▼</div>
+      <div class="btn-pad" id="btnRight">►</div>
+    </div>
+    <div class="btn-action" id="btnAction">ОК<br>КВЕСТ</div>
+  </div>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+<script>
+  // Telegram Mini App init
+  if (window.Telegram && window.Telegram.WebApp) {
+    window.Telegram.WebApp.ready();
+    window.Telegram.WebApp.expand();
+  }
+
+  // Данные всех 10 этапов (9 фото + финал)
+  const LEVELS = [
+    {
+      id: 1, x: 180, y: 220, photo: "photo1.jpg",
+      title: "1. Начало нашего года",
+      text: "Начало нашего года было первым вместе, не зная будущих бед, переживаний, сложностей и радости друг другу. Я не знал что нас ждем, это впервые у меня, как и у тебя.",
+      questType: "choice",
+      question: "Что это был за год для нас двоих?",
+      options: [
+        { t: "Первый год вместе ❤️", ok: true },
+        { t: "Десятый год вместе", ok: false },
+        { t: "Просто случайный вторник", ok: false }
+      ]
+    },
+    {
+      id: 2, x: 420, y: 200, photo: "photo2.jpg",
+      title: "2. Наши гримасы",
+      text: "Наши с тобой совместные фотографии, где гримасы строим, особенно когда я сижу с недовольным лицом, будто мне не нравится ничего.",
+      questType: "tap",
+      question: "Сделай 3 смешных кадра (нажми на кнопку 3 раза)!",
+      target: 3, btnLabel: "ЩЁЛК! 📸"
+    },
+    {
+      id: 3, x: 660, y: 250, photo: "photo3.jpg",
+      title: "3. Совместные переезды",
+      text: "Совместные переезды, которые были снова и снова, то что заставляло нас переживать.",
+      questType: "tap",
+      question: "Помоги перенести коробки! Нажми 4 раза.",
+      target: 4, btnLabel: "ТАЩИТЬ КОРОБКУ 📦"
+    },
+    {
+      id: 4, x: 640, y: 470, photo: "photo4.jpg",
+      title: "4. Перекрашивания и стиль",
+      text: "наши перекрашивания, которые были смешные, пробовали стили, как выглядить друг другу и опять же твои милые гримасы, которые нравились мне.",
+      questType: "choice",
+      question: "Что мне больше всего нравилось на этих фото?",
+      options: [
+        { t: "Обои на стене", ok: false },
+        { t: "Твои милые гримасы", ok: true },
+        { t: "Погода за окном", ok: false }
+      ]
+    },
+    {
+      id: 5, x: 420, y: 450, photo: "photo5.jpg",
+      title: "5. Антипино",
+      text: "Антипино, где нам было спокойно, комфортно, жили хорошо и не было бед. Было хорошо.",
+      questType: "tap",
+      question: "Зажги уютный свет в Антипино (нажми 3 раза).",
+      target: 3, btnLabel: "ВКЛЮЧИТЬ СВЕТ 💡"
+    },
+    {
+      id: 6, x: 180, y: 460, photo: "photo6.jpg",
+      title: "6. Вечерние прогулки",
+      text: "алкогольные вечера, где мы отдыхали, гуляли, было не так холодно и было очень комфортно с тобой.",
+      questType: "choice",
+      question: "Почему на этих прогулках было не так холодно?",
+      options: [
+        { t: "Потому что было комфортно с тобой", ok: true },
+        { t: "Потому что было +40", ok: false },
+        { t: "Потому что мы носили шубы в июле", ok: false }
+      ]
+    },
+    {
+      id: 7, x: 200, y: 700, photo: "photo7.jpg",
+      title: "7. Первое путешествие",
+      text: "наше первое совместное путешествие в другой город, где мы сходили на группу и успели сфотографироваться с участником группы.",
+      questType: "tap",
+      question: "Поймай кадр с участником группы (нажми 5 раз)!",
+      target: 5, btnLabel: "ФОТО НА ПАМЯТЬ ✨"
+    },
+    {
+      id: 8, x: 440, y: 710, photo: "photo8.jpg",
+      title: "8. Наша «свадьба»",
+      text: "свадьба, которая была как спектаклем, но я верю очень сильно и надеюсь, что у нас будет она, особенно не такой холодной.",
+      questType: "choice",
+      question: "Какой будет наша настоящая свадьба?",
+      options: [
+        { t: "Точно не такой холодной и самой тёплой ❤️", ok: true },
+        { t: "В холодильнике", ok: false },
+        { t: "Только в Roblox", ok: false }
+      ]
+    },
+    {
+      id: 9, x: 680, y: 700, photo: "photo9.jpg",
+      title: "9. Наш дом и Амняша",
+      text: "Наша совместная жизнь, только в двоем и с Амняшей. Нет никого другого, наша квартира, наша кися, живем по своим правилам и строим собственный комфорт жизни.",
+      questType: "choice",
+      question: "Кто живёт с нами в нашей квартире?",
+      options: [
+        { t: "Дракон", ok: false },
+        { t: "Наша кися Амняша 🐈‍⬛", ok: true },
+        { t: "Сосед с перфоратором", ok: false }
+      ]
+    },
+    {
+      id: 10, x: 440, y: 920, isFinal: true,
+      title: "🎄 ФИНАЛЬНОЕ ПИСЬМО",
+      text: "Саша, любимая, спасибо тебе за этот год, я очень счастлив, что провел с тобой его. Сколько бы не было ссор, бед и обид. Я продолжу тебя любить, так же как и раньше. Будем продолжать строить совместную жизнь, растить Амняшу и любить друг друга. Обожаю тебя.",
+      questType: "tap",
+      question: "Финальный квест: растопи новогоднее сердце! Нажми 5 раз ❤️",
+      target: 5, btnLabel: "ОТКРЫТЬ СЕРДЦЕ ❤️"
+    }
+  ];
+
+  // Игровой мир
+  const WORLD_W = 880;
+  const WORLD_H = 1080;
+  const player = { x: 180, y: 140, size: 22, speed: 3.4, dir: 'down' };
+  let unlockedCount = 0; // сколько квестов пройдено
+  const customPhotos = {}; // загруженные вручную с телефона фото
+
+  // Декор (ёлки и фонари)
+  const trees = [
+    {x: 80, y: 120}, {x: 310, y: 100}, {x: 540, y: 110}, {x: 780, y: 130},
+    {x: 90, y: 340}, {x: 300, y: 330}, {x: 540, y: 350}, {x: 780, y: 360},
+    {x: 90, y: 580}, {x: 320, y: 580}, {x: 560, y: 580}, {x: 780, y: 600},
+    {x: 110, y: 840}, {x: 280, y: 870}, {x: 610, y: 870}, {x: 770, y: 860}
+  ];
+
+  // Снежинки
+  const snowflakes = Array.from({ length: 70 }, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    s: Math.random() * 3 + 2,
+    v: Math.random() * 1.2 + 0.5
+  }));
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Ввод с клавиатуры и D-pad
+  const keys = { up: false, down: false, left: false, right: false };
+  function bindBtn(id, key) {
+    const el = document.getElementById(id);
+    const on = (e) => { e.preventDefault(); keys[key] = true; };
+    const off = (e) => { e.preventDefault(); keys[key] = false; };
+    el.addEventListener('touchstart', on);
+    el.addEventListener('touchend', off);
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+  bindBtn('btnUp', 'up');
+  bindBtn('btnDown', 'down');
+  bindBtn('btnLeft', 'left');
+  bindBtn('btnRight', 'right');
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') keys.up = true;
+    if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') keys.down = true;
+    if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.right = true;
+    if (e.key === ' ' || e.key === 'Enter') tryInteract();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') keys.up = false;
+    if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') keys.down = false;
+    if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.right = false;
+  });
+
+  document.getElementById('btnAction').addEventListener('click', tryInteract);
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+  }
+
+  // Ближайший квест
+  function getNearestLevel() {
+    let best = null, minD = 56;
+    for (const lvl of LEVELS) {
+      const d = Math.hypot(player.x - lvl.x, player.y - lvl.y);
+      if (d < minD) { minD = d; best = lvl; }
+    }
+    return best;
+  }
+
+  function tryInteract() {
+    if (document.getElementById('modalBg').style.display === 'flex') return;
+    const lvl = getNearestLevel();
+    if (!lvl) {
+      showToast("Подойди ближе к точке квеста!");
+      return;
+    }
+    // Проверка порядка: нельзя открыть, если прошлый не открыт
+    if (lvl.id > unlockedCount + 1) {
+      showToast(`🔒 Сначала пройди воспоминание №${unlockedCount + 1}!`);
+      return;
+    }
+    // Если уже пройдено — сразу показываем фото и текст
+    if (lvl.id <= unlockedCount) {
+      showMemory(lvl);
+    } else {
+      showQuest(lvl);
+    }
+  }
+
+  function showQuest(lvl) {
+    const modal = document.getElementById('modalContent');
+    document.getElementById('modalBg').style.display = 'flex';
+    if (lvl.questType === 'choice') {
+      modal.innerHTML = `
+        <h2>КВЕСТ №${lvl.id}: ${lvl.title}</h2>
+        <p>${lvl.question}</p>
+        ${lvl.options.map((o, i) => `<button class="quiz-btn" data-ok="${o.ok}">${o.t}</button>`).join('')}
+        <button class="pixel-btn" onclick="closeModal()">Закрыть</button>
+      `;
+      modal.querySelectorAll('.quiz-btn').forEach(btn => {
+        btn.onclick = () => {
+          if (btn.dataset.ok === 'true') {
+            completeLevel(lvl);
+          } else {
+            showToast("Неа, попробуй ещё раз 😉");
+          }
+        };
+      });
+    } else {
+      let left = lvl.target;
+      modal.innerHTML = `
+        <h2>КВЕСТ №${lvl.id}: ${lvl.title}</h2>
+        <p>${lvl.question}</p>
+        <button class="click-target" id="tapBtn">${lvl.btnLabel} (${left})</button>
+        <button class="pixel-btn" onclick="closeModal()">Закрыть</button>
+      `;
+      document.getElementById('tapBtn').onclick = () => {
+        left--;
+        if (left <= 0) {
+          completeLevel(lvl);
+        } else {
+          document.getElementById('tapBtn').textContent = `${lvl.btnLabel} (${left})`;
+        }
+      };
+    }
+  }
+
+  function completeLevel(lvl) {
+    if (lvl.id === unlockedCount + 1) {
+      unlockedCount++;
+      document.getElementById('progressText').textContent = `${unlockedCount} / ${LEVELS.length}`;
+    }
+    showMemory(lvl);
+  }
+
+  function showMemory(lvl) {
+    const modal = document.getElementById('modalContent');
+    document.getElementById('modalBg').style.display = 'flex';
+    if (lvl.isFinal) {
+      modal.innerHTML = `
+        <h2>${lvl.title}</h2>
+        <div class="final-letter">${lvl.text}</div>
+        <button class="pixel-btn primary" onclick="closeModal()">❤️ ОБНЯТЬ И ВЕРНУТЬСЯ НА КАРТУ</button>
+      `;
+      return;
+    }
+
+    const src = customPhotos[lvl.id] || lvl.photo;
+    modal.innerHTML = `
+      <h2>${lvl.title}</h2>
+      <div class="photo-box" id="photoBox">
+        <img src="${src}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="photo-hint" style="display:none;">
+          Файл <b>${lvl.photo}</b> не найден рядом с index.html.<br>
+          Можешь выбрать фото с телефона:
+        </div>
+      </div>
+      <p>${lvl.text}</p>
+      <label class="pixel-btn" style="display:block;text-align:center;">
+        📷 Выбрать фото с телефона
+        <input type="file" accept="image/*" style="display:none;" id="filePicker">
+      </label>
+      <button class="pixel-btn primary" onclick="closeModal()">ДАЛЬШЕ ПО КАРТЕ →</button>
+    `;
+    document.getElementById('filePicker').onchange = (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        customPhotos[lvl.id] = r.result;
+        showMemory(lvl);
+      };
+      r.readAsDataURL(f);
+    };
+  }
+
+  window.closeModal = () => {
+    document.getElementById('modalBg').style.display = 'none';
+  };
+
+  // Отрисовка
+  function draw() {
+    if (document.getElementById('modalBg').style.display !== 'flex') {
+      if (keys.up) { player.y -= player.speed; player.dir = 'up'; }
+      if (keys.down) { player.y += player.speed; player.dir = 'down'; }
+      if (keys.left) { player.x -= player.speed; player.dir = 'left'; }
+      if (keys.right) { player.x += player.speed; player.dir = 'right'; }
+      player.x = Math.max(30, Math.min(WORLD_W - 30, player.x));
+      player.y = Math.max(60, Math.min(WORLD_H - 30, player.y));
+    }
+
+    const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
+    const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+
+    // Зимняя земля
+    ctx.fillStyle = '#1b263b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // Снежная сетка-дорожка
+    ctx.fillStyle = '#25354f';
+    ctx.fillRect(20, 20, WORLD_W - 40, WORLD_H - 40);
+
+    // Соединяющая пунктирная тропинка по порядку квестов
+    ctx.strokeStyle = '#748cab';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    LEVELS.forEach((lvl, i) => {
+      if (i === 0) ctx.moveTo(lvl.x, lvl.y);
+      else ctx.lineTo(lvl.x, lvl.y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Пиксельные ёлки
+    for (const t of trees) {
+      ctx.fillStyle = '#5c4033';
+      ctx.fillRect(t.x - 6, t.y + 12, 12, 14);
+      ctx.fillStyle = '#2d6a4f';
+      ctx.fillRect(t.x - 22, t.y, 44, 14);
+      ctx.fillRect(t.x - 16, t.y - 14, 32, 14);
+      ctx.fillRect(t.x - 10, t.y - 26, 20, 12);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(t.x - 6, t.y - 26, 12, 4);
+    }
+
+    // Точки квестов
+    const pulse = Math.sin(Date.now() / 220) * 4;
+    for (const lvl of LEVELS) {
+      const isDone = lvl.id <= unlockedCount;
+      const isNext = lvl.id === unlockedCount + 1;
+      const isLocked = lvl.id > unlockedCount + 1;
+
+      if (isNext) {
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.25)';
+        ctx.beginPath();
+        ctx.arc(lvl.x, lvl.y, 28 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = isDone ? '#2a9d8f' : (isNext ? '#ffd166' : '#415a77');
+      ctx.fillRect(lvl.x - 18, lvl.y - 18, 36, 36);
+      ctx.strokeStyle = isDone ? '#a8dadc' : (isNext ? '#fff' : '#748cab');
+      ctx.lineWidth = 3;
+      ctx.strokeRect(lvl.x - 18, lvl.y - 18, 36, 36);
+
+      ctx.fillStyle = '#0d1321';
+      ctx.font = 'bold 14px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isDone ? '✓' : (isLocked ? '🔒' : lvl.id), lvl.x, lvl.y + 1);
+    }
+
+    // Персонаж (Саша)
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(player.x - 12, player.y + 10, 24, 6);
+    // Тело/шубка
+    ctx.fillStyle = '#f8edeb';
+    ctx.fillRect(player.x - 10, player.y - 4, 20, 16);
+    // Голова
+    ctx.fillStyle = '#ffd7ba';
+    ctx.fillRect(player.x - 9, player.y - 20, 18, 16);
+    // Волосы
+    ctx.fillStyle = '#1b1b1e';
+    ctx.fillRect(player.x - 10, player.y - 22, 20, 7);
+    ctx.fillRect(player.x - 11, player.y - 18, 4, 14);
+    ctx.fillRect(player.x + 7, player.y - 18, 4, 14);
+    // Глаза
+    ctx.fillStyle = '#000';
+    ctx.fillRect(player.x - 5, player.y - 13, 3, 3);
+    ctx.fillRect(player.x + 2, player.y - 13, 3, 3);
+
+    // Подсказка над ближайшим квестом
+    const near = getNearestLevel();
+    if (near) {
+      ctx.fillStyle = '#0d1321';
+      ctx.fillRect(near.x - 54, near.y - 46, 108, 20);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(near.x - 54, near.y - 46, 108, 20);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = '11px "Pixelify Sans", sans-serif';
+      const label = near.id > unlockedCount + 1 ? 'ЗАКРЫТО' : (near.id <= unlockedCount ? 'ОТКРЫТЬ' : 'КВЕСТ!');
+      ctx.fillText(label, near.x, near.y - 36);
+    }
+
+    ctx.restore();
+
+    // Падающий пиксельный снег
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const s of snowflakes) {
+      s.y += s.v;
+      if (s.y > canvas.height) { s.y = -4; s.x = Math.random() * canvas.width; }
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+</body>
+</html>
