@@ -722,45 +722,40 @@
 (function () {
   const exts = ['JPG', 'jpg', 'JPEG', 'jpeg', 'PNG', 'png', 'WEBP', 'webp'];
 
-  function tryLoadStagePhoto(img, stage) {
-    if (!img || !stage) return;
-    let idx = 0;
-
-    function next() {
-      if (idx >= exts.length) return;
-      const ext = exts[idx++];
-      const url = `photo${stage}.${ext}?v=${Date.now().toString().slice(-5)}`;
-      const tester = new Image();
-      tester.onload = () => {
-        img.src = url;
-        img.style.display = '';
-      };
-      tester.onerror = next;
-      tester.src = url;
-    }
-
-    next();
+  function loadStageImg(img, stage) {
+    let i = 0;
+    const probe = new Image();
+    probe.onload = () => {
+      img.src = probe.src;
+      img.style.display = '';
+    };
+    probe.onerror = () => {
+      if (++i < exts.length) {
+        probe.src = `photo${stage}.${exts[i]}?v=${Date.now().toString().slice(-5)}`;
+      }
+    };
+    probe.src = `photo${stage}.${exts[0]}?v=${Date.now().toString().slice(-5)}`;
   }
 
-  function scanPhotos() {
-    document.querySelectorAll('img').forEach((img, i) => {
-      const raw = (img.getAttribute('src') || img.dataset.photo || img.dataset.src || '');
-      const match = raw.match(/photo(\d+)/i);
-      const stage = match ? Number(match[1]) : (img.dataset.stage ? Number(img.dataset.stage) : null);
-      if (stage >= 1 && stage <= 9 && !img.dataset.photoFixed) {
-        img.dataset.photoFixed = '1';
-        tryLoadStagePhoto(img, stage);
+  function syncModalPhotos() {
+    const text = document.body.innerText || '';
+    const m = text.match(/Этап\s*([1-9])/i);
+    if (!m) return;
+    const stage = Number(m[1]);
+    document.querySelectorAll('img').forEach((img) => {
+      if (img.dataset.customPhoto === '1') return;
+      if (img.dataset.stageApplied === String(stage)) return;
+      const rect = img.getBoundingClientRect();
+      if (rect.width > 120 && rect.height > 80) {
+        img.dataset.stageApplied = String(stage);
+        loadStageImg(img, stage);
       }
     });
   }
 
-  window.addEventListener('load', () => {
-    scanPhotos();
-    setTimeout(scanPhotos, 600);
-  });
-
-  const observer = new MutationObserver(scanPhotos);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  const obs = new MutationObserver(() => setTimeout(syncModalPhotos, 80));
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  window.addEventListener('load', () => setTimeout(syncModalPhotos, 200));
 })();
 </script>
 </body>
