@@ -844,5 +844,56 @@
   observer.observe(modal, { attributes: true, childList: true, subtree: true, characterData: true });
 })();
 </script>
+	<div id="finalLetterModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(10,12,24,0.88);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;">
+  <div style="max-width:460px;width:100%;background:#15192b;border:2px solid #e5b84b;border-radius:18px;padding:24px;color:#f6f7fb;line-height:1.6;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-size:18px;font-weight:700;margin-bottom:12px;color:#ffd875;">Для Саши</div>
+    <p style="margin:0 0 20px;font-size:15px;">
+      Саша, любимая, спасибо тебе за этот год, я очень счастлив, что провел с тобой его. Сколько бы не было ссор, бед и обид. Я продолжу тебя любить, так же как и раньше. Будем продолжать строить совместную жизнь, растить Амняшу и любить друг друга. Обожаю тебя.
+    </p>
+    <button id="closeFinalLetterBtn" type="button" style="width:100%;padding:12px 16px;border:0;border-radius:12px;background:#e5b84b;color:#141726;font-weight:700;font-size:15px;cursor:pointer;">
+      Закрыть
+    </button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const modal = document.getElementById('finalLetterModal');
+  const closeBtn = document.getElementById('closeFinalLetterBtn');
+  if (!modal || !closeBtn) return;
+
+  function openFinalLetter() {
+    modal.style.display = 'flex';
+  }
+
+  function closeFinalLetter() {
+    modal.style.display = 'none';
+  }
+
+  closeBtn.addEventListener('click', closeFinalLetter);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeFinalLetter();
+  });
+
+  // Кнопка в интерфейсе, чтобы письмо можно было открыть в любой момент (и после финала)
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Письмо';
+  btn.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9990;padding:8px 12px;border-radius:10px;border:1px solid #e5b84b;background:#15192b;color:#ffd875;font-size:13px;cursor:pointer;';
+  btn.addEventListener('click', openFinalLetter);
+  document.body.appendChild(btn);
+
+  // Автопоказ, когда на экране появляется текст завершения/победы квеста
+  const observer = new MutationObserver(() => {
+    if (modal.dataset.shown === '1') return;
+    const text = (document.body.innerText || '').toLowerCase();
+    if (text.includes('квест пройден') || text.includes('финал') || text.includes('все этапы пройдены')) {
+      modal.dataset.shown = '1';
+      openFinalLetter();
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+</script>
 </body>
 </html>
