@@ -758,5 +758,74 @@
   window.addEventListener('load', () => setTimeout(syncModalPhotos, 200));
 })();
 </script>
+<script>
+(function () {
+  const EXTS = ['JPG', 'jpg', 'JPEG', 'jpeg', 'PNG', 'png', 'WEBP', 'webp'];
+
+  function findStageNumber() {
+    const t = document.body.innerText || '';
+    const m = t.match(/Этап\s*([1-9])/i);
+    return m ? Number(m[1]) : null;
+  }
+
+  function applyStagePhoto() {
+    const stage = findStageNumber();
+    if (!stage) return;
+
+    const modal = document.getElementById('modal');
+    if (!modal) return;
+
+    const img = modal.querySelector('img');
+    if (!img) return;
+
+    if (img.dataset.customPhoto === '1') {
+      img.classList.add('loaded');
+      return;
+    }
+    if (img.dataset.stageLoaded === String(stage) && img.complete && img.naturalWidth > 0) {
+      img.classList.add('loaded');
+      return;
+    }
+
+    let i = 0;
+    const tag = Date.now().toString().slice(-5);
+
+    function tryNext() {
+      if (i >= EXTS.length) return;
+      const url = `photo${stage}.${EXTS[i++]}?v=${tag}`;
+      const probe = new Image();
+      probe.onload = () => {
+        img.src = url;
+        img.classList.add('loaded');
+        img.style.display = 'block';
+        img.style.opacity = '1';
+        img.dataset.stageLoaded = String(stage);
+        modal.querySelectorAll('[id*="placeholder"], [class*="placeholder"], canvas').forEach((el) => {
+          if (el.closest('#modal') && el !== img && el.offsetHeight > 40) {
+            el.style.display = 'none';
+          }
+        });
+      };
+      probe.onerror = tryNext;
+      probe.src = url;
+    }
+
+    tryNext();
+  }
+
+  const input = document.getElementById('photoInput');
+  if (input) {
+    input.addEventListener('change', () => {
+      const modal = document.getElementById('modal');
+      const img = modal && modal.querySelector('img');
+      if (img) img.dataset.customPhoto = '1';
+    });
+  }
+
+  const obs = new MutationObserver(() => setTimeout(applyStagePhoto, 60));
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  window.addEventListener('load', () => setTimeout(applyStagePhoto, 150));
+})();
+</script>
 </body>
 </html>
