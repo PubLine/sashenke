@@ -761,50 +761,53 @@
 <script>
 (function () {
   const EXTS = ['JPG', 'jpg', 'JPEG', 'jpeg', 'PNG', 'png', 'WEBP', 'webp'];
+  const modal = document.getElementById('modal');
+  if (!modal) return;
 
-  function findStageNumber() {
-    const t = document.body.innerText || '';
-    const m = t.match(/Этап\s*([1-9])/i);
-    return m ? Number(m[1]) : null;
+  function getStageFromModal() {
+    const heading = modal.querySelector('h1, h2, h3, [id*="title"], [class*="title"]');
+    const source = (heading ? heading.textContent : modal.innerText) || '';
+    const match = source.match(/Этап\s*([1-9])\b/i);
+    return match ? Number(match[1]) : null;
+  }
+
+  function getModalPhotoImg() {
+    return modal.querySelector('#photoImg, img[id*="photo"], img');
   }
 
   function applyStagePhoto() {
-    const stage = findStageNumber();
-    if (!stage) return;
+    const isHidden =
+      modal.classList.contains('hidden') ||
+      getComputedStyle(modal).display === 'none';
+    if (isHidden) return;
 
-    const modal = document.getElementById('modal');
-    if (!modal) return;
-
-    const img = modal.querySelector('img');
-    if (!img) return;
-
-    if (img.dataset.customPhoto === '1') {
-      img.classList.add('loaded');
-      return;
-    }
-    if (img.dataset.stageLoaded === String(stage) && img.complete && img.naturalWidth > 0) {
-      img.classList.add('loaded');
+    const stage = getStageFromModal();
+    const img = getModalPhotoImg();
+    if (!stage || !img) return;
+    if (img.dataset.customPhoto === '1') return;
+    if (img.dataset.appliedStage === String(stage) && img.complete && img.naturalWidth > 0) {
       return;
     }
 
-    let i = 0;
-    const tag = Date.now().toString().slice(-5);
+    img.dataset.appliedStage = String(stage);
+    img.style.width = '100%';
+    img.style.maxHeight = '260px';
+    img.style.objectFit = 'contain';
+    img.style.borderRadius = '12px';
+
+    let idx = 0;
+    const cacheTag = Date.now().toString().slice(-5);
 
     function tryNext() {
-      if (i >= EXTS.length) return;
-      const url = `photo${stage}.${EXTS[i++]}?v=${tag}`;
+      if (idx >= EXTS.length) return;
+      const url = `photo${stage}.${EXTS[idx++]}?v=${cacheTag}`;
       const probe = new Image();
       probe.onload = () => {
+        if (img.dataset.appliedStage !== String(stage)) return;
         img.src = url;
         img.classList.add('loaded');
         img.style.display = 'block';
         img.style.opacity = '1';
-        img.dataset.stageLoaded = String(stage);
-        modal.querySelectorAll('[id*="placeholder"], [class*="placeholder"], canvas').forEach((el) => {
-          if (el.closest('#modal') && el !== img && el.offsetHeight > 40) {
-            el.style.display = 'none';
-          }
-        });
       };
       probe.onerror = tryNext;
       probe.src = url;
@@ -813,18 +816,32 @@
     tryNext();
   }
 
-  const input = document.getElementById('photoInput');
-  if (input) {
-    input.addEventListener('change', () => {
-      const modal = document.getElementById('modal');
-      const img = modal && modal.querySelector('img');
+  function resetModalPhoto() {
+    const img = getModalPhotoImg();
+    if (!img) return;
+    delete img.dataset.appliedStage;
+  }
+
+  const closeBtn = document.getElementById('closeBtn');
+  if (closeBtn) closeBtn.addEventListener('click', resetModalPhoto);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) resetModalPhoto();
+  });
+
+  const photoInput = document.getElementById('photoInput');
+  if (photoInput) {
+    photoInput.addEventListener('change', () => {
+      const img = getModalPhotoImg();
       if (img) img.dataset.customPhoto = '1';
     });
   }
 
-  const obs = new MutationObserver(() => setTimeout(applyStagePhoto, 60));
-  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
-  window.addEventListener('load', () => setTimeout(applyStagePhoto, 150));
+  let timer = null;
+  const observer = new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(applyStagePhoto, 50);
+  });
+  observer.observe(modal, { attributes: true, childList: true, subtree: true, characterData: true });
 })();
 </script>
 </body>
